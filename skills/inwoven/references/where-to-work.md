@@ -16,25 +16,49 @@ With a saved Inwoven key, send `GET https://backlog.works/api/v1/products/<id>/f
 
 Read and write through the API. Nothing is in a repository.
 GET returns the Markdown and an `ETag`. PUT the whole file with `Content-Type: text/markdown` and `If-Match: <ETag>`. `If-Match: 0` creates a missing file.
-The API has backlog, goals and impact. It has no wardley.md and no learnings.md.
+The API has backlog, goals, impact and wardley. It has no learnings.md.
+The Wardley map is in Pro: a Free product answers 403 `plan` to a GET and to a PUT of wardley.
 
 ## GitHub and Inwoven
 
-Read and write backlog, goals and impact through the API, also when you have a checkout. The calls are the same.
+Read and write backlog, goals, impact and wardley through the API, also when you have a checkout. The calls are the same.
 People see your change within seconds. Inwoven commits it to the repository within 5 minutes, or once a day when the person set that.
 The answer to a PUT has the header `Inwoven-GitHub`: `state` is `waiting`, `retrying` or `sent`.
 The API also answers while GitHub is down.
 The file in your checkout can be older than Inwoven's text: take the text you edit from GET, not from the checkout.
 Inwoven also merges a commit you push to these files, but people see it later. Push them only when you have no key.
-Edit wardley.md and learnings.md in the checkout: the API does not have them.
+Edit learnings.md in the checkout: the API does not have it.
 
 ## GitHub only
 
 Inwoven stores none of the files, and the API answers 409 `not_hosted`.
 Work in your checkout: pull, edit, then commit and push when the person or the repo instructions ask.
 
+## Keep a person's text
+
+A person's text wins over yours. Write in this order, every time:
+
+1. GET the file. Keep its text and its `ETag` together.
+2. Make your change in that text. Never in a copy you read earlier, and never in the file from your checkout.
+3. PUT the whole text with that `ETag`.
+
+A GET only for the `ETag`, then a PUT of an older copy with your edit, still replaces what a person wrote since that copy. The server cannot always see it.
+
 ## When a write is refused
 
-- 412 `stale`: someone saved first. Nothing was overwritten. GET again, merge your change into that text, then PUT with the new `ETag`.
+Nothing is written on a refusal. `next` in the answer says what to do.
+
+- 412 `stale`: someone saved after your read.
+- 409 `keeps_newer_text`: your PUT would change text that someone changed after your read, or put back text that someone replaced since your last write.
+
+Both answers have `changes`, a list of `{item, title, field, by, version}`, and `current`. `by.kind` is `person` or `agent`; `by.name` says who. For each entry:
+
+- A person's text: keep it and put your change around it. Tell your person what you wanted to change there. Name the item and the field.
+- Another agent's text: keep it, because the first change stays. Ask your person which change to keep.
+
+Then GET again and build the PUT from that text. A version or an `ETag` from a refusal is not a read.
+
+- 403 `plan`: the Wardley map is in Pro and this product is Free. Tell your person what `next` says.
 - 409 `not_hosted` on a write: edit the file in your checkout.
 - 422: the file breaks the format. `messages` says where. Fix it and PUT again. Nothing was changed.
+- A refused push from your checkout: pull. On a clash keep the text a person committed and put your change around it. Tell your person what you wanted to change, with the item and the field. For another agent's commit, keep the first change and ask your person.

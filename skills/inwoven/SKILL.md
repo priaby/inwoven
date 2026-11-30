@@ -23,7 +23,7 @@ Resolve the backlog from the person's named path, then repo instructions, otherw
 look in docs/product/ in the current folder, then the repo root. Ask if several fit.
 Context files are beside the backlog unless named otherwise.
 DIR below is that folder's path from the repo root.
-Key: [use the API](references/where-to-work.md).
+Key or refused push: [where to work](references/where-to-work.md). A person's text wins.
 
 ## Working an item
 
@@ -122,9 +122,9 @@ The checker needs Python 3.9+: `python3 <skill dir>/scripts/inwoven.py <command>
 If Python or git cannot run, validate by the references and report `unchecked: <reason>`; never claim a pass. `check [FILE...]` skips missing optional files; for another filename use `check --kind backlog FILE`.
 `move-goals --root DIR` moves a goal block from backlog.md into goals.md (`check` errors on one).
 `new-id --count N` mints random unused ids; `context ID` reads linked context.
-`guard --base GIT_REF` needs git on PATH; it reports changes and never edits.
+`guard --base GIT_REF` needs git; it never edits.
 `init [KIND...] --root DIR` creates missing files; kinds backlog, goals, impact, wardley, learnings; default backlog. It never overwrites.
-Replace the example only in a newly created file. Never add frontmatter to existing files.
+Replace the example only in a new file. Never add frontmatter to existing files.
 New files have title and updated frontmatter; nonempty updated is a real date.
 Read only the reference for the file kind you edit:
 - [Backlog format](references/backlog-format.md)
