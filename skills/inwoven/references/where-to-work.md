@@ -17,6 +17,7 @@ With a saved Inwoven key, send `GET https://backlog.works/api/v1/products/<id>/f
 Read and write through the API. Nothing is in a repository.
 GET returns the Markdown and an `ETag`. PUT the whole file with `Content-Type: text/markdown` and `If-Match: <ETag>`. `If-Match: 0` creates a missing file.
 The API has backlog, goals, impact and wardley. It has no learnings.md.
+The API also reads History, the earlier versions of each file. It never restores one.
 The Wardley map is in Pro: a Free product answers 403 `plan` to a GET and to a PUT of wardley.
 
 ## GitHub and Inwoven
@@ -43,6 +44,17 @@ A person's text wins over yours. Write in this order, every time:
 3. PUT the whole text with that `ETag`.
 
 A GET only for the `ETag`, then a PUT of an older copy with your edit, still replaces what a person wrote since that copy. The server cannot always see it.
+
+## Read History
+
+Read History when your person asks what changed, or lost text and wants it back.
+
+- `GET .../products/<id>/history/<kind>` lists the versions, newest first: `version`, `at`, `by` and `what`. `?before=<older>` gets the next 50.
+- `GET .../products/<id>/history/<kind>/<version>` returns that version's Markdown. It has no `ETag`.
+
+Find the version that holds the lost text. Tell your person its `version`, its time and who made it. Your person restores it in History. You cannot.
+Never build a PUT from a version. To change a file, GET the file and make your change in that text.
+A Free product answers 403 `plan`: earlier versions are in Pro. Tell your person what `next` says.
 
 ## When a write is refused
 
