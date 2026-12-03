@@ -43,6 +43,7 @@ STATUSES = ("", "To Do", "In Progress", "Done")
 HORIZONS = ("Now", "Next", "Later")
 STAGES = ("genesis", "custom", "product", "commodity")
 FILES = ("backlog", "goals", "impact", "wardley", "learnings")
+CLOSING = "Fix these lines, then run `inwoven.py check` again."
 LIVE_DAYS = 90
 LIVE_CAP = 30
 SOON_DAYS = 14
@@ -841,13 +842,15 @@ def load(root, kind, today=None):
 
 
 def backlog_ids(folder):
-    path = Path(folder) / "backlog.md"
-    if not path.is_file():
-        return None
-    try:
-        return {r["id"] for r in read_backlog(path.read_text(encoding="utf-8").splitlines(), [])}
+    try:  # a missing backlog.md raises OSError
+        return {r["id"] for r in read_backlog((Path(folder) / "backlog.md").read_text(encoding="utf-8").splitlines(), [])}
     except (OSError, UnicodeError):
         return None
+
+
+def failed(code=1):
+    print(CLOSING, file=sys.stderr)
+    return code
 
 
 def check(root, paths, kind=None, today=None):
@@ -895,7 +898,7 @@ def check(root, paths, kind=None, today=None):
         print("{}:{}: {}".format(path, n, message), file=sys.stderr)
     if not errors:
         print("OK: checked " + ", ".join(checked))
-    return 1 if errors else 0
+    return failed() if errors else 0
 
 
 def git(root, *args):
@@ -952,7 +955,7 @@ def context(root, ident, today=None):
             data, problems = [], [(1, str(exc))]
         documents[kind] = data
         if data is None:
-            print("Missing " + kind + ".md")
+            print("No " + kind + ".md file. Run `inwoven.py init " + kind + "` to create it.")
             if kind == "goals":  # a goal written in the backlog's preamble counts while goals.md is missing
                 for horizon, text, measure in backlog_goal_block((root / "backlog.md").read_text(encoding="utf-8").splitlines()
                                                                  if (root / "backlog.md").exists() else []):
@@ -964,7 +967,7 @@ def context(root, ident, today=None):
             print("{}:{}: warning: {}".format(root / (kind + ".md"), n, message), file=sys.stderr)
         # A lessons file never blocks starting work: its parsed rows still print below.
         if problems and kind != "learnings":
-            return 1
+            return failed()
     if backlog_goal_block((root / "backlog.md").read_text(encoding="utf-8").splitlines() if (root / "backlog.md").exists() else []):
         print("Goals live in goals.md only. Run `inwoven.py move-goals` to move the Product Goal block out of backlog.md; never write a goal into backlog.md.")
     row = next((r for r in documents["backlog"] or [] if r["id"] == ident), None)
@@ -972,7 +975,7 @@ def context(root, ident, today=None):
         print(row["row"])
         print("Status: " + (row["status"] or "To Do") + "; tags: " + (", ".join(row["tags"]) or "none"))
     else:
-        print("Missing backlog row for " + ident)
+        print("No row for " + ident + " in backlog.md. Check the id in backlog.md or run `inwoven.py check`.")
     goals = documents["goals"] or []
     maps = sorted(documents["impact"] or [], key=lambda m: not any(owns(g, m) and not g["closed"] for g in goals))
     linked = False
@@ -988,13 +991,13 @@ def context(root, ident, today=None):
                         print("Closed goal (" + goal["outcome"] + "): its map is frozen; do not edit it")
                     print("Actor: " + actor["text"] + "; change: " + change["text"])
     if not linked:
-        print("Missing impact link for " + ident)
+        print("No impact link for " + ident + ". Add " + ident + " under a change in impact.md, then run `inwoven.py check`.")
     nodes = [n for n in documents["wardley"] or [] if ident in n["items"]]
     for node in nodes:
         print("Component: " + node["name"] + "; stage: " + node["stage"] +
               "; moving to: " + (node["moving"] or "none") + "; depends on: " + (", ".join(node["links"]) or "none"))
     if not nodes:
-        print("Missing Wardley component link for " + ident)
+        print("No Wardley component link for " + ident + ". Add " + ident + " to a component in wardley.md, then run `inwoven.py check`.")
     lessons = documents["learnings"] or []
     for lesson in lessons:
         if lesson["live"]:
@@ -1024,7 +1027,7 @@ def guard_lessons(root, repo, base, today):
 
 def guard(root, base, today=None):
     if not shutil.which("git"):
-        print("inwoven: guard needs git on PATH", file=sys.stderr)
+        print("inwoven: guard needs git on PATH. Install git and add it to PATH, then run `inwoven.py guard --base <rev>` again.", file=sys.stderr)
         return 2
     repo = Path(git(root, "rev-parse", "--show-toplevel").strip())
     relative = (root / "backlog.md").resolve().relative_to(repo.resolve()).as_posix()
@@ -1039,7 +1042,7 @@ def guard(root, base, today=None):
     if problems or issues:
         for n, message in problems + issues:
             print("{}:{}: {}".format(path, n, message), file=sys.stderr)
-        return 2
+        return failed(2)
     old, new = {r["id"]: r for r in before}, {r["id"]: r for r in after}
     findings = []
     updated = metadata(after_text.splitlines()).get("updated", "")
@@ -1064,13 +1067,11 @@ def guard(root, base, today=None):
                 matches = tag.startswith(prefix) if prefix.endswith(":") else tag == prefix
                 if matches and (was is None or tag not in was["tags"]):
                     findings.append("newly " + prefix.rstrip(":") + ": " + ident)
-    for ident in old.keys() - new.keys():
-        findings.append("deleted: " + ident)
+    findings.extend("deleted: " + ident for ident in old.keys() - new.keys())
     common = old.keys() & new.keys()
     if [r["id"] for r in before if r["id"] in common] != [r["id"] for r in after if r["id"] in common]:
         findings.append("reordered: " + ", ".join(r["id"] for r in after if r["id"] in common))
-    # An id replacement with otherwise identical cells is identifiable, even on a move.
-    # With other edits, the added/deleted pair is still reported for confirmation.
+    # An id replacement with otherwise identical cells is identifiable, even on a move; with other edits the added/deleted pair is reported.
     deleted, added_ids = old.keys() - new.keys(), new.keys() - old.keys()
     exact = False
     for ident in deleted:
@@ -1082,9 +1083,8 @@ def guard(root, base, today=None):
         findings.append("ids changed (possible replacements): " + ", ".join(sorted(deleted)) +
                         " -> " + ", ".join(sorted(added_ids)))
     findings.extend(guard_lessons(root, repo, base, today))
-    for finding in sorted(findings):
-        print(finding)
     if findings:
+        print("\n".join(sorted(findings)))
         print("Confirm each line against the request. Nothing was changed.")
     return 1 if findings else 0
 
@@ -1369,7 +1369,7 @@ def hook():
                 with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(diagnostics):
                     invalid = check(path.parent, [str(path)], kind)
             if invalid:
-                errors.extend(diagnostics.getvalue().splitlines())
+                errors.extend(line for line in diagnostics.getvalue().splitlines() if line != CLOSING)  # the hook ends with its own line
             elif kind == "backlog" and snapshot is not None and not moved:
                 # A human edit between PreToolUse and PostToolUse is indistinguishable
                 # from this call's edit. Earlier uncommitted edits are preserved.

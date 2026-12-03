@@ -149,7 +149,7 @@ class PublicTests(unittest.TestCase):
     def test_guard_without_git(self):
         result = run('guard', '--base', 'HEAD', '--root', self.root, env=dict(os.environ, PATH=''))
         self.assertEqual((result.returncode, result.stdout, result.stderr),
-                         (2, '', 'inwoven: guard needs git on PATH\n'))
+                         (2, '', 'inwoven: guard needs git on PATH. Install git and add it to PATH, then run `inwoven.py guard --base <rev>` again.\n'))
 
     def test_codex_apply_patch_scope(self):
         command = json.loads((TREE / 'hooks/hooks.json').read_text())['hooks']['PostToolUse'][0]['hooks'][0]['command']
@@ -228,7 +228,7 @@ class PublicTests(unittest.TestCase):
             (self.root / (kind + '.md')).unlink()
         result = run('context', 'K417', '--root', self.root)
         self.assertEqual(result.returncode, 0)
-        self.assertIn('Missing goals.md', result.stdout)
+        self.assertIn('No goals.md file. Run `inwoven.py init goals` to create it.', result.stdout)
         self.assertEqual(run('context', 'Z999', '--root', self.root).returncode, 1)
 
     def test_context_reads_a_product_goal_written_in_the_backlog_when_goals_md_is_missing(self):
@@ -237,7 +237,7 @@ class PublicTests(unittest.TestCase):
             (self.root / (kind + '.md')).unlink()
         result = run('context', 'K417', '--root', self.root)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn('Missing goals.md', result.stdout)
+        self.assertIn('No goals.md file. Run `inwoven.py init goals` to create it.', result.stdout)
         self.assertIn('Product Goal in backlog.md, Now: The freelancers and small practices Sam and Lee bring in personally run '
                       'their real invoicing on Acme and pay for it. Measure: practices sending real invoices, first paid purchases, '
                       'and a written reason from everyone who declines', result.stdout)
