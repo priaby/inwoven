@@ -22,13 +22,12 @@ The Wardley map is in Pro: a Free product answers 403 `plan` to a GET and to a P
 
 ## GitHub and Inwoven
 
-Read and write backlog, goals, impact and wardley through the API, also when you have a checkout. The calls are the same.
+Read and write backlog, goals, impact and wardley through the API, also when you have a checkout. The calls are the same. Edit learnings.md in the checkout: the API does not have it.
 People see your change within seconds. Inwoven commits it to the repository within 5 minutes, or once a day when the person set that.
 The answer to a PUT has the header `Inwoven-GitHub`: `state` is `waiting`, `retrying` or `sent`.
-The API also answers while GitHub is down.
+When `retrying` has a `cause`, every change is still saved to Inwoven and the API still answers: tell the person the header's `next`. With `Retry-After`, the commit goes after those seconds.
 The file in your checkout can be older than Inwoven's text: take the text you edit from GET, not from the checkout.
 Inwoven also merges a commit you push to these files, but people see it later. Push them only when you have no key.
-Edit learnings.md in the checkout: the API does not have it.
 
 ## GitHub only
 
