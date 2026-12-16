@@ -11,8 +11,8 @@ updated: 2026-10-13
 ---
 | Item (PBI) | Core Job | Context | Status | Driver |
 |---|---|---|---|---|
-| K417. Make the next choice clear | Choose work | Show its goal | In Progress | Alex |
-| K418. Fix the form | Collect orders | Show the error | In Progress<br>Waiting on: API key | Alex |
+| K417. Make the next choice clear |  | Show its goal | In Progress | Alex |
+| K418. Fix the form |  | Show the error | In Progress<br>Waiting on: API key | Alex |
 ```
 
 Cells per row: 5. Keep the header and all existing cells.
@@ -29,9 +29,9 @@ Never change an existing id or reuse one.
 Before adding a requested item, run `python3 <skill dir>/scripts/inwoven.py new-id
 --root DIR`. Never pick an id by hand. The tool checks the backlog, impact,
 Wardley and git history. Put the row where requested, otherwise last.
-Core Job is the person's job the item serves; Context explains the request.
-Use only the person's words for title, Core Job, Context and Driver; leave
-unprovided cells empty. Driver names are comma-separated. The Driver is a person,
+Context explains the request. Use only the person's words for title, Context
+and Driver; leave unprovided cells empty. Leave the second cell empty and never
+ask for it. Driver names are comma-separated. The Driver is a person,
 never an agent: write the name the Driver column already uses for them, spelled the
 same way, and never Claude, Codex or your own name. Say what was written.
 
@@ -111,7 +111,7 @@ rows between To Do rows, and Done rows anywhere, do not move it. Subject
 place, with one row per new item in the order given. Every new row takes the original's
 Status word (`In Progress` or `To Do`; empty stays empty), its `Sprint:` note and its
 Driver cell, and no other note (not `Ready`, `Reopened`, `Accepted:`, `Due:`,
-`Waiting on:` or a chip). The first new row also takes the original's Core Job and
+`Waiting on:` or a chip). The first new row also takes the original's second and
 Context cells exactly as written, so no text is lost; the others have both empty. A
 legacy Status word (`Blocked`) is typed text too: put it as a note on the first new row
 only (`<br>Blocked`; at most 20 characters unless it starts with a known prefix such as

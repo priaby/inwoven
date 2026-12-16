@@ -65,9 +65,9 @@ Key or refused push: [where to work](references/where-to-work.md). A person's te
    check and guard output: "D883 Dark mode already exists. Add another Dark mode item anyway?"
    Run `python3 <skill dir>/scripts/inwoven.py new-id --root DIR` first;
    never pick an id by hand. Use the person's words for title;
-   Core Job, Context and Driver come only from their words, otherwise stay empty.
+   Context and Driver come only from their words, else empty; never fill or ask for cell 2.
    Driver is a person, never an agent: use the name the column already holds.
-   Status stays empty unless specified. Put it where asked, otherwise last. Say what was written, which cells are empty and whether it has an impact link.
+   Status stays empty unless specified. Put it where asked, otherwise last. Say what you wrote, if Context or Driver is empty, any impact link.
 8. Re-read before writing; preserve concurrent edits, unrelated bytes and tags,
    row order and existing ids except for the requested change. Keep the header,
    five cells per row and titles at most 80 characters. Row 1 is the top regardless

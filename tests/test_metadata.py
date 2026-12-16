@@ -30,10 +30,17 @@ def frontmatter(text):
 
 
 class MetadataTests(unittest.TestCase):
+    def test_the_skill_names_core_job_only_in_the_header(self):
+        # The product does not use Core Job, so the agent must neither fill it nor ask for it.
+        header = '| Item (PBI) | Core Job | Context | Status | Driver |'
+        for path in [SKILL, *sorted((TREE / 'skills/inwoven/references').glob('*-format.md'))]:
+            lines = [line for line in path.read_text().splitlines() if 'core job' in line.lower()]
+            self.assertTrue(set(lines) <= {header}, (path.name, lines))
+
     def test_manifest_and_install_metadata(self):
         root = json.loads((TREE / 'plugin.json').read_text())
         self.assertEqual(root, json.loads((TREE / '.claude-plugin/plugin.json').read_text()))
-        self.assertEqual(root['version'], '0.9.9')
+        self.assertEqual(root['version'], '0.9.10')
         self.assertRegex(root['version'], r'\A(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)\Z')
         market = json.loads((TREE / '.claude-plugin/marketplace.json').read_text())
         self.assertEqual(market['name'], root['name'])
