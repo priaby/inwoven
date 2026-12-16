@@ -10,6 +10,8 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import time
+import urllib.error
 import urllib.request
 import zipfile
 
@@ -22,6 +24,23 @@ def notice(message):
     if os.environ.get('GITHUB_STEP_SUMMARY'):
         with open(os.environ['GITHUB_STEP_SUMMARY'], 'a', encoding='utf-8') as stream:
             stream.write(message + '\n\n')
+
+
+def download(url, path, attempts=3, wait=5):
+    """GitHub's release downloads answer 5xx now and then (500 on 2026-11-19, 504 on 2026-12-16); retry those, fail on anything else."""
+    for attempt in range(1, attempts + 1):
+        try:
+            return urllib.request.urlretrieve(url, path)
+        except urllib.error.HTTPError as error:
+            if error.code < 500 or attempt == attempts:
+                raise
+            reason = 'HTTP ' + str(error.code)
+        except (urllib.error.URLError, TimeoutError) as error:
+            if attempt == attempts:
+                raise
+            reason = str(error)
+        notice('Download ' + url + ' failed (' + reason + '), attempt ' + str(attempt) + ' of ' + str(attempts) + '; retrying')
+        time.sleep(wait * attempt)
 
 
 def command(*args, cwd=None, allow_auth=False, quiet=False, expected=0):
@@ -151,9 +170,9 @@ def gh_cli():
     dest = Path(os.environ['RUNNER_TEMP']) / 'inwoven-gh'
     dest.mkdir(exist_ok=True)
     archive = dest / asset['name']
-    urllib.request.urlretrieve(asset['browser_download_url'], archive)
+    download(asset['browser_download_url'], archive)
     checksum_file = dest / checksums['name']
-    urllib.request.urlretrieve(checksums['browser_download_url'], checksum_file)
+    download(checksums['browser_download_url'], checksum_file)
     entries = dict((name.lstrip('*'), digest) for digest, name in
                    (line.split(maxsplit=1) for line in checksum_file.read_text().splitlines()))
     assert hashlib.sha256(archive.read_bytes()).hexdigest() == entries[asset['name']], 'GitHub CLI checksum mismatch'
