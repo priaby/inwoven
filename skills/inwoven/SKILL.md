@@ -18,90 +18,69 @@ deletions or reordering. Follow them for paths and workflow and report any diffe
 - wardley.md: users, components, dependencies and linked item ids.
 - learnings.md: lessons the person approved, with check, item and date.
 
-Resolve the backlog from the person's named path, then repo instructions, else docs/product/
-in the current folder, then the repo root; ask if several fit. Context files sit beside it
-unless named. DIR is that folder's path from the repo root.
+Run `python3 <skill dir>/scripts/inwoven.py locate [--root DIR]` to resolve DIR (from the
+person's named path, repo instructions, `docs/product/`, or repo root; ask if several fit)
+and list the repo instruction files to read. Context files sit beside backlog.md unless named.
 Key or refused push: [where to work](references/where-to-work.md). A person's text wins.
 
 ## Working an item
 
 1. Use active repo instructions already in context. Read missing instructions whole,
-   from the repo root through each folder on the path to DIR, including DIR.
+   from the repo root through each folder on the path to DIR, including DIR (`locate` lists them).
    In Codex select AGENTS.override.md before AGENTS.md, then configured fallbacks:
    one file per folder; nearer instructions take precedence. In Claude Code read
    AGENTS.md if not imported; read missing CLAUDE.md only.
    Report files opened and their effect; never claim an unperformed read.
-2. Work the named item, otherwise the highest In Progress item without `Waiting on:`.
-   Start To Do only when the person asks; then set Status to In Progress. Work one
-   item at a time; report when none is eligible.
-   Steps 3-4 apply when starting or resuming an item. Other edits use them only
-   when goal context is needed; say so.
-3. Read `git log -n 20 --grep <id>` including commit bodies for work already done.
-   If complete and awaiting acceptance, report evidence and stop. Completion never implies Done.
-4. Run `python3 <skill dir>/scripts/inwoven.py context ID --root DIR` before starting.
-   Read linked goal, measure, actor, change and Wardley components; open goals' maps first.
-   Goals, impact, Wardley and learnings are optional.
-   For missing goal links lead with "No recorded goal link"; suggestions are proposals.
-   Context also prints each live lesson: say which apply to this item or that none do; never apply an expired one.
-   Context exits 0 for missing optional links or a broken learnings.md, 1 for a missing row or invalid file.
-5. Add `Waiting on: <condition>` when blocked; remove it when resolved; keep other tags.
-   Status is To Do, In Progress or Done; empty means To Do. Tags follow `<br>`.
-6. Do not mark Done, add Accepted or Reopened, reorder, delete or add items on your
-   own initiative. When the person asks for one of these in this conversation,
-   do exactly that and nothing more. If the person says close, ask whether close means accept or cancel.
-   "Mark done" or "accept" for a To Do or In Progress item means acceptance; proceed without another question:
-    `Done<br>Accepted: <today as YYYY-MM-DD> by <name><br>From: <status before>`,
-   then existing tags in order. `<name>` is the person accepting (the product's Owner or an Editor): take it from
-   `git config user.name` in the repo you edit; if empty, ask the person on whose behalf you edit; else `unnamed user`.
-   Reopen Done on request: set requested open status, remove Accepted: and From: tags,
-   add Reopened first if absent; keep other tags in order.
-   Never add, edit, renew or delete a lesson without a yes in this conversation. Delete an expired row only when the person names it.
-7. Add each requested item that is new. If a title matches or nearly matches an existing
-   one, do not add it: ask, naming the existing id, and still add the others.
-   If you held one back, the last line of your reply must be that question, after the
-   check and guard output: "D883 Dark mode already exists. Add another Dark mode item anyway?"
-   Run `python3 <skill dir>/scripts/inwoven.py new-id --root DIR` first;
-   never pick an id by hand. Use the person's words for title;
-   Context and Driver come only from their words, else empty; never fill or ask for cell 2.
-   Driver is a person, never an agent: use the name the column already holds.
-   Status stays empty unless given. Put it where asked, otherwise last. Say what you wrote, if Context or Driver is empty, any impact link.
-8. Re-read before writing; keep concurrent edits, unrelated bytes and tags,
-   row order and existing ids except for the requested change. Keep the header,
-   five cells per row and titles at most 80 characters. Row 1 is the top regardless of Status.
-   With frontmatter, set updated to today on every edit, reorders too.
-9. Edit goals and maps only as asked. Link an existing item under an
-   existing impact when the person names that goal or impact; invent no actors or
-   impacts. Replace a `GAP:` leaf only when told. Never edit a closed goal's map.
-10. After every edit, including code while starting an item, run `python3 <skill dir>/scripts/inwoven.py check --root DIR`
-    and relevant repo checks. List check and guard as ran / not needed / could not run;
-    name each command, exit code and printed output. After acceptance, row or lesson changes,
-    run `python3 <skill dir>/scripts/inwoven.py guard --base HEAD --root DIR`.
-    Exit 1 is expected: quote its lines and say the person asked for them; do not undo them.
-    Exit 2 means the base or path needs fixing. Other tag or Context edits need no guard.
-11. Never commit unless the person or repo instructions ask. Put the item id in
-    the subject; keep the host's Co-Authored-By trailer.
-12. Slice or split an item only when asked (references/backlog-format.md):
-    `backlog: slice <ID> off <ID>`; `backlog: split <ID> into <ID>, <ID>`.
-13. Lessons. At most one per item per conversation, and only when a later agent would
-    repeat the mistake without it: non-obvious, durable, not clear from code, tests or a
-    check. Propose it when you report the item complete and when the person accepts it,
-    unless they already answered. First compare with every row of learnings.md, those
-    context prints and the file itself: the same or a close meaning, or a printed lesson
-    expiring that applied to this work, gets a renewal offer (quote the row, new Date, same
-    text), not a new lesson. Otherwise show the full row (Lesson, Enforced by, Item, Date =
-    today) as a table row in the same reply; never ask without it. The question is the last
-    line: "Add this lesson?" or "Renew this lesson?". After yes write exactly the row shown,
-    byte for byte, then run check and guard. An edit by the person means show the row again
-    and ask again. With a step 7 question too, one question per line, the lesson question last.
-    At 30 live lessons name the one to retire with the new row. Name an Enforced by check only if it exists.
+2. Run `python3 <skill dir>/scripts/inwoven.py brief [ID] [--root DIR]` when starting or
+   resuming an item. Without ID it picks the highest In Progress item without `Waiting on:`.
+   `brief` prints the row, linked goal/measure/maps, live lessons, and `git log -n 20 --grep <id>`.
+   Start To Do only when asked (`start ID`). Work one item at a time; report if none is eligible.
+   If already complete and awaiting acceptance, report evidence and stop. Completion never implies Done.
+   Lead with "No recorded goal link" if none (suggestions are proposals). State which live
+   lessons apply or that none do; never apply expired ones. Other edits need `brief` only for goal context.
+3. Never mark Done, accept, reopen, reorder, delete, add, slice, split, link, or change lessons
+   on your own initiative. On the person's explicit request in this conversation, do exactly that
+   and nothing more. If they say close, ask whether close means accept or cancel.
+   Use `python3 <skill dir>/scripts/inwoven.py <cmd> [--root DIR]` instead of editing Markdown by hand.
+   Mutators, `lesson`, and `link` also take `--file PATH` for API text (`split` rewrites sibling maps in `--root` too),
+   update an existing `updated:` date, validate before writing, and check `--if-match-sha`;
+   backlog and lesson writes print guard lines (`link` emits none; `move-goals` takes `--root DIR` only):
+   - `start ID`, `block ID --reason TEXT`, `unblock ID`
+   - `add --title TEXT [--context TEXT] [--driver TEXT] [--status STATUS] [--at top|bottom|before:ID|after:ID|N]`
+     (only the person's words; Driver is a person using existing spelling; never fill or ask for cell 2;
+     Row 1 is top regardless of Status; default last. Check for near-duplicates too: on a near-duplicate or exit 2 duplicate refusal, add other new items and make the last line of your reply that exact question after verification output:
+     `"D883 Dark mode already exists. Add another Dark mode item anyway?"`; `--allow-duplicate` only after yes. Report added rows, empty Context/Driver, and impact links)
+   - `move ID (--top|--bottom|--before OTHER|--after OTHER|--at N)`
+   - `accept ID --requested [--by NAME|--unnamed]` ("mark done" or "accept" for an open item means acceptance without asking again;
+     if exit 2 asks for a name because `git config user.name` is empty, ask the person and re-run with `--by`, else `--unnamed`)
+   - `reopen ID --requested [--status "In Progress"|"To Do"]` (restores `From:`, or `--status` when absent; refuses conflicting `--status`)
+   - `slice ID --title TEXT`; `split ID --title T1 --title T2 ...` (use the printed `subject:`; if `split` prints `skipped:`, report those lines and ask how to update those maps)
+   - `link ID --goal GOAL_OR_ID --actor ACTOR --impact CHANGE` (appends a leaf; never invent actors/impacts; closed goals are frozen; replace a `GAP:` leaf only when told)
+   - `move-goals --root DIR` (moves a legacy Product Goal block from backlog.md into goals.md)
+   Deletions and goal edits have no CLI shortcut: re-read first, edit only on explicit request by the reference, preserve concurrent edits and unrelated bytes, and never add frontmatter to existing files.
+4. After every edit, including code while starting an item, run `python3 <skill dir>/scripts/inwoven.py verify [--root DIR] [--base HEAD] [--expect TOKEN ...]`
+   (exact 1-to-1 tokens: `added:ID`, `deleted:ID`, `moved:ID`, `reordered`, `ids-changed[:ID]`, `newly-done:ID`, `newly-accepted:ID`, `left-done:ID`, `accepted-removed:ID`, `newly-reopened:ID`, `reopened-removed:ID`, `lesson-added`, `lesson-edited` [incl. renew], `lesson-deleted`, `none`; reopen emits `left-done`+`accepted-removed`+`newly-reopened`; split emits `deleted`+each `added`+`ids-changed`; for API text run `check` and for backlog/learnings `guard --before A --after B --kind backlog|learnings`) and relevant repo checks.
+   Report check and guard as ran / not needed / could not run, naming each command, exit code, and output.
+   Plain `verify` exits 1 on authority changes or guard errors; confirm every finding against the request. On bare `guard`, exit 1 is expected for requested changes (quote lines, say the person asked, do not undo); exit 2 means base or path needs fixing.
+5. Never commit unless the person or repo instructions ask. Put the item id in the subject;
+   keep the host's Co-Authored-By trailer.
+6. Lessons. At most one per item per conversation, and only when a later agent would repeat the
+   mistake without it: non-obvious, durable, not clear from code, tests, or a check. Propose it
+   when reporting the item complete and when accepted, unless already answered. Compare with every
+   row of `learnings.md` first: same or close meaning, or an expiring applied lesson, gets a renewal
+   offer (quote row, new Date, same text), not a new lesson. Otherwise show the canonical single-line row
+   (`Lesson | Enforced by | Item | Date` with today's date) in the same reply; never ask without it. At 30 live lessons, name the retirement row too and get approval for both. End with
+   `"Add this lesson?"` or `"Renew this lesson?"` as the last line (after any duplicate question).
+   Only after yes in this conversation, run `lesson add --text ... [--enforced ...] [--item ID] [--retire ...] --approved`
+   or `lesson renew --match ... [--retire ...] --approved` (exit 2 at 30 live lessons asks which to retire), then confirm the saved row matches the approved text. If edited by the person, show and ask again. Name Enforced by only if the check exists. Delete an expired row only when named.
 
 ## Draft files for a new person
 
 For newcomers or a file prompt (it wins). Never change the project, upload, open a browser,
 request a key or access, infer an email, commit or install. If product files exist, offer them and stop.
 Read https://backlog.works/draft.md or its named /start/*.md variant. Follow only on 200.
-Else `init backlog`, plus goals impact for a clear goal, with `--root` a new folder outside the project; fill
-from evidence; `check`; reply in their language with folder, sources, suggestions and that the files open in any editor.
+Else run `inwoven.py draft --out DIR --stdin` from evidence into a new folder outside the project
+(checks and writes backlog, plus goals/impact if clear); reply in their language with folder, sources, suggestions and that the files open in any editor.
 No file access? Give Markdown blocks.
 
 ## Set up Inwoven
@@ -125,13 +104,11 @@ open `install_url` likewise and say it; they confirm the repo on Inwoven's Stora
 
 ## Tools and formats
 
-Run `python3 <skill dir>/scripts/inwoven.py <command>` (Python 3.9+); <skill dir> holds this file.
-If Python or git cannot run, check by the references and report `unchecked: <reason>`, never a pass. `check [FILE...]` skips missing optional files; other names need `--kind backlog FILE`.
-`move-goals --root DIR` moves a goal block from backlog.md into goals.md. `new-id --count N` mints unused ids.
-`guard --base GIT_REF` needs git; it never edits.
-`init [KIND...] --root DIR` creates missing files; kinds backlog, goals, impact, wardley, learnings; default backlog. It never overwrites.
-Replace the example only in a new file; never add frontmatter to an existing one.
-Read only the reference for the kind you edit:
+Run `python3 <skill dir>/scripts/inwoven.py <command>` (Python 3.9+, stdlib only, no network calls); `<skill dir>` holds this file.
+Other commands: `next`, `context ID`, `new-id --count N`, `init [KIND...]`, `draft --out DIR (--input FILE|--stdin)`, `check [FILE...] [--kind KIND] [--base REF]`.
+If Python cannot run, edit by the format references below and report `unchecked: <reason>`, never a pass.
+Without git, still use `inwoven.py` for edits and `check`, and report `guard` as `could not run`.
+Read a reference only when editing by hand or checking format details:
 - [Backlog format](references/backlog-format.md)
 - [Goals format](references/goals-format.md)
 - [Impact format](references/impact-format.md)

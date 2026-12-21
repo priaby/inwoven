@@ -1,5 +1,7 @@
 # Impact format
 
+Use `inwoven.py link` to link an existing item under an existing impact instead of editing Markdown by hand. Follow the manual rules below only when Python cannot run or when reading a file.
+
 File: impact.md beside the selected backlog.md, unless the person names another path.
 Read the item's goal, actor and change before working it.
 

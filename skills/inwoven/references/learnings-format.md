@@ -1,5 +1,7 @@
 # Learnings format
 
+Use `inwoven.py lesson add --approved` and `inwoven.py lesson renew --approved` instead of editing Markdown by hand. Follow the manual rules below only when Python cannot run or when reading a file.
+
 File: learnings.md beside the selected backlog.md, unless the person names another path.
 
 ```markdown

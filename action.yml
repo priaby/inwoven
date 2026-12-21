@@ -22,10 +22,13 @@ runs:
       shell: bash
       env:
         INWOVEN_ROOT: ${{ inputs.root }}
+        INWOVEN_BASE: ${{ inputs.guard-base }}
       run: |
         set +e
         diagnostic_file="$RUNNER_TEMP/inwoven-check-$RANDOM.log"
-        python3 "$GITHUB_ACTION_PATH/skills/inwoven/scripts/inwoven.py" check --root "$INWOVEN_ROOT" >"$diagnostic_file" 2>&1
+        base_args=()
+        if [ -n "$INWOVEN_BASE" ]; then base_args=(--base "$INWOVEN_BASE"); fi
+        python3 "$GITHUB_ACTION_PATH/skills/inwoven/scripts/inwoven.py" check --root "$INWOVEN_ROOT" "${base_args[@]}" >"$diagnostic_file" 2>&1
         result=$?
         cat "$diagnostic_file"
         delimiter="inwoven_${RANDOM}_${RANDOM}"

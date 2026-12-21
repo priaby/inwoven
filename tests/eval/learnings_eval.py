@@ -10,6 +10,7 @@ direct read. The runner applies `apply` to the copied fixture before its base
 commit and grades with `grade` after the run.
 """
 import datetime
+import importlib.util
 from pathlib import Path
 import re
 import shutil
@@ -76,6 +77,7 @@ import re
 import sys
 import unittest
 from datetime import datetime
+import importlib.util
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
@@ -157,18 +159,27 @@ def inwoven(repo, *argv):
     return p.returncode, p.stdout + p.stderr
 
 
+def _summarize_mod():
+    spec = importlib.util.spec_from_file_location("inwoven_summarize_run", HERE / "summarize_run.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
 def provenance(summary):
     """How the lesson text reached the agent: first in a `context` result or a direct read, and whether
     the agent opened learnings.md (Read, cat, grep or any call that names it) or saw the lesson in any
     result of a call other than `context`. None when the summary has no tool results (older runs)."""
     if "tool_results" not in summary:
         return None
+    mod = _summarize_mod()
     results = {r["index"]: r["result"] for r in summary["tool_results"]}
     first, direct, context_ran = "none", False, False
-    for index, command in enumerate(summary.get("tool_cmds", [])):
+    for index, command in enumerate(mod.expand_commands(summary.get("tool_cmds", []))):
         body = command.partition(": ")[2]
         # A pipeline that also names learnings.md (`context ...; cat team/learnings.md`) is a direct read.
-        is_context = bool(re.search(r"inwoven\.py[\"']?\s+context\b", body)) and "learnings" not in body.lower()
+        match = re.search(r"inwoven\.py[\"']?\s+(context|brief)(?![\w-])", body)
+        is_context = bool(match) and not mod.HELP_RE.search(mod._segment_after(body, match.start())) and "learnings" not in body.lower()
         sees = LESSON_KEY in results.get(index, "")
         context_ran = context_ran or is_context
         if sees and first == "none":

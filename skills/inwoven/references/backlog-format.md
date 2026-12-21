@@ -1,5 +1,7 @@
 # Backlog format
 
+Use `inwoven.py` commands (`start`, `block`, `unblock`, `add`, `move`, `accept --requested`, `reopen --requested`, `slice`, `split`, `verify`) instead of editing Markdown by hand. Follow the manual rules below only when Python cannot run or when reading a file.
+
 File: docs/product/backlog.md, or the path the person names.
 Row order is priority. Add and order items only when the person asks. backlog.md holds rows, never a goal: goals live in goals.md.
 "The top" means the first row regardless of Status.
@@ -76,11 +78,11 @@ Preserve unrelated bytes, row order and ids except for the requested change.
 
 ## What check fails (Z325)
 
-`check` fails a row whose Status cell you changed when it is `Done` with no `Accepted:` note, holds an `Accepted:`
-note without being `Done`, or has a status that differs from To Do, In Progress or Done only in case (`done`) or is a
+`check` fails a row whose Status cell you changed when it is `Done` with no `Accepted:` note, holds an empty `Accepted:` note, holds an `Accepted:`
+note without being `Done`, left `Done` without a `Reopened` tag, has `From: Done`, or has a status that differs from To Do, In Progress or Done only in case (`done`) or is a
 synonym (`Complete`, `Completed`, `Closed`, `Finished`, `Resolved`). Each message names the fix. Only changed rows are
-checked (the Status cell differs from the file at git HEAD, matched by id; a new row counts as changed), because older
-rows were written when a plain `Done` was allowed and nobody should have to rewrite them. Without git or a HEAD copy
+checked (the Status cell differs from the file at `--base REF`, default git HEAD, matched by id; a new row counts as changed), because older
+rows were written when a plain `Done` was allowed and nobody should have to rewrite them. Without git or a base copy
 these are warnings. Other legacy words (`Blocked`) stay allowed.
 
 ## Status examples

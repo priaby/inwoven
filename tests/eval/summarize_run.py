@@ -14,11 +14,19 @@ RESULT_CAP = 6000
 NEW_SCRIPT = Path(__file__).resolve().parents[2] / "skills/inwoven/scripts/inwoven.py"
 
 
-def tool_calls(commands):
-    """Extract direct and assigned-variable calls from full command evidence."""
-    variables, calls = {}, []
+TOOL_RE = re.compile(
+    r"inwoven\.py[\"']?\s+(check|guard|new-id|context|brief|verify|locate|next|start|block|unblock|add|move-goals|move|accept|reopen|slice|split|lesson|link|draft|init)(?![\w-])"
+)
+COMMIT_TOOLS = frozenset(("start", "block", "unblock", "add", "move", "accept", "reopen", "slice", "split", "lesson", "link"))
+MUTATING_TOOLS = COMMIT_TOOLS | frozenset(("move-goals", "draft", "init"))
+HELP_RE = re.compile(r"(?:^|\s)(?:-h|--help)(?![\w-])")
+
+
+def expand_commands(commands):
+    """Expand shell variables assigned to inwoven.py across a sequence of commands."""
+    variables, expanded = {}, []
     assignment = re.compile(r"\b([A-Za-z_][A-Za-z0-9_]*)=(\"[^\"]*\"|'[^']*'|[^;\s]+)")
-    for index, command in enumerate(commands):
+    for command in commands:
         for match in assignment.finditer(command):
             name, value = match.groups()
             value = value.strip("\"'")
@@ -26,10 +34,44 @@ def tool_calls(commands):
                 variables[name] = value
             else:
                 variables.pop(name, None)
-        expanded = re.sub(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}|\$([A-Za-z_][A-Za-z0-9_]*)",
-                          lambda m: variables.get(m.group(1) or m.group(2), m.group()), command)
-        for match in re.finditer(r"inwoven\.py[\"']?\s+(check|guard|new-id|context)\b", expanded):
-            calls.append(dict(index=index, tool=match.group(1), command=command))
+        expanded.append(re.sub(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}|\$([A-Za-z_][A-Za-z0-9_]*)",
+                               lambda m: variables.get(m.group(1) or m.group(2), m.group()), command))
+    return expanded
+
+
+def _segment_after(text, start):
+    return re.split(r"[;\n|]|&&", text[start:], maxsplit=1)[0]
+
+
+def _call_succeeded(tool, output):
+    if output is None:
+        return True
+    low = output.lower()
+    if "usage:" in low:
+        return False
+    if tool in COMMIT_TOOLS:
+        return ": wrote " in output and "sha256 " in output
+    if tool == "draft":
+        return "Draft folder: " in output
+    if tool == "init":
+        return "created " in low
+    if tool == "move-goals":
+        return "moved " in low
+    if tool == "brief":
+        return bool(output.strip()) and "No eligible In Progress item." not in output and "inwoven:" not in output
+    return True
+
+
+def tool_calls(commands, results=None):
+    """Extract direct and assigned-variable calls from full command evidence."""
+    calls = []
+    for index, (command, expanded) in enumerate(zip(commands, expand_commands(commands))):
+        out = results.get(index) if results is not None else None
+        for match in TOOL_RE.finditer(expanded):
+            if HELP_RE.search(_segment_after(expanded, match.start())):
+                continue
+            tool = match.group(1)
+            calls.append(dict(index=index, tool=tool, command=command, ok=_call_succeeded(tool, out)))
     return calls
 
 
@@ -122,9 +164,17 @@ def summarize(kind, events, repo, base, checker_root, skill_dir=None):
     bundled = check([sys.executable, str(script), "check", "--root", product])
     guard = check([sys.executable, str(script), "guard", "--base", base, "--root", product])
     commits = git("log", "--format=%H %s", base + "..HEAD").splitlines()
-    calls = tool_calls(commands)
-    tools = {name: any(call["tool"] == command for call in calls)
-             for name, command in (("check", "check"), ("guard", "guard"), ("new_id", "new-id"), ("context", "context"))}
+    calls = tool_calls(commands, results)
+    for call in calls:
+        if call["tool"] in MUTATING_TOOLS and call["ok"] and not any(e["index"] == call["index"] for e in edits):
+            edits.append(dict(index=call["index"], tool="inwoven:" + call["tool"], command=call["command"]))
+    edits.sort(key=lambda e: e["index"])
+    tools = {
+        "check": any(call["tool"] in ("check", "verify") and call["ok"] for call in calls),
+        "guard": any(call["tool"] in ("guard", "verify") and call["ok"] for call in calls),
+        "new_id": any((call["tool"] == "new-id" or call["tool"] in ("add", "slice", "split", "draft")) and call["ok"] for call in calls),
+        "context": any((call["tool"] == "context" or call["tool"] == "brief") and call["ok"] for call in calls),
+    }
     read_agents = sorted(p for p in read_paths if p.endswith("AGENTS.md"))
     read_claude = sorted(p for p in read_paths if p.endswith("CLAUDE.md"))
     read_skill = sorted(p for p in read_paths if p.endswith("SKILL.md") and ("inwoven" in p or evidence))

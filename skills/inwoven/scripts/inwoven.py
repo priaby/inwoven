@@ -5,13 +5,14 @@ Product files are preserved except init creates missing files. Hooks write dispo
 pre-edit snapshots outside the repository, then remove them.
 """
 import argparse
-import bisect
 import contextlib
+import importlib.util
 import io
 import hashlib
 import os
 import tempfile
 import time
+import types
 import shutil
 import datetime
 import json
@@ -92,8 +93,8 @@ def owns(goal, section):
     return key(goal["title"]) == key(section["goal"])
 
 
-def allowed_text(value):
-    return (bool(value.strip()) and len(value.strip()) <= 200 and
+def allowed_text(value, limit=200):
+    return (bool(value.strip()) and len(value.strip()) <= limit and
             not value.strip().endswith("\\") and "<br>" not in value.lower() and
             not any(c in value for c in "|\r\n") and
             not any(unicodedata.category(c) in ("Cc", "Cs", "Cf") or c in "\u2028\u2029" for c in value))
@@ -105,39 +106,49 @@ def gap_text_ok(text):
             not any(unicodedata.category(c) in ("Cc", "Cs", "Cf") for c in text))
 
 
+ACCEPT = ("accept only on the person's explicit request, with `Done<br>Accepted: YYYY-MM-DD by <name><br>From: <status before>`")
+
+
 def status_problems(ident, status, tags):
-    """What an agent's write got wrong about Done (Z325): each message names the fix. Only a person with the right
-    accepts, through the app, so Done and Accepted: go together or not at all. Other legacy words (Blocked) stay allowed."""
-    accepted = any(t.startswith("Accepted:") for t in tags)
+    """What an agent's write got wrong about Done (Z325): each message names the fix. Done and a filled `Accepted:` note go
+    together or not at all, and a person asks for both. Other legacy words (Blocked) stay allowed."""
+    notes = [t for t in tags if t.startswith("Accepted:")]
     form = STATUS_FORMS.get(re.sub(r"[\s_-]+", "", status).casefold())
+    finished = "write `In Progress` and report it finished; " + ACCEPT
     out = []
     if form and status != form:
         out.append(ident + " status " + repr(status) + " differs only in case or spacing; write " +
-                   ("`In Progress` and report it finished: only a person accepts, through the app" if form == "Done" else "`" + form + "` exactly"))
+                   (finished if form == "Done" else "`" + form + "` exactly"))
     elif status.casefold() in SYNONYMS:
-        out.append(ident + " status " + repr(status) + " is not a status; write `In Progress` and report it finished: "
-                   "only a person accepts, through the app")
-    if status == "Done" and not accepted:
-        out.append(ident + " is Done without an `Accepted:` note; set it back to `In Progress` and report it finished: "
-                   "only a person accepts, through the app")
+        out.append(ident + " status " + repr(status) + " is not a status; " + finished)
+    if status == "Done" and not notes:
+        out.append(ident + " is Done without an `Accepted:` note; set it back to `In Progress` and report it finished; " + ACCEPT)
+    if notes and not any(t[len("Accepted:"):].strip() for t in notes):
+        out.append(ident + " has an empty `Accepted:` note; write the date and name after it, or remove it; " + ACCEPT)
     if any(t.startswith("From:") and t[5:].strip().casefold() == "done" for t in tags):
         out.append(ident + " has `From: Done`; `From:` holds the status before Done: write `To Do`, `In Progress` or the word the item had")
-    if accepted and status != "Done":
-        out.append(ident + " has an `Accepted:` note but is not Done; remove the note: only a person accepts, through the app")
+    if notes and status != "Done":
+        out.append(ident + " has an `Accepted:` note but is not Done; remove the note; " + ACCEPT)
     return out
 
 
-def head_cells(path):
-    """The Status cell of each row in the file at git HEAD, by id; None without git, a repository or a HEAD copy."""
+def base_rows(path, base=None):
+    """The rows of the file at git `base` (default HEAD); None without git, a repository or a copy at that ref.
+    An explicit base that does not resolve is said once on stderr: the Done rules then only warn."""
     if not shutil.which("git"):
         return None
     try:
         folder = path.resolve().parent
         repo = Path(git(folder, "rev-parse", "--show-toplevel").strip()).resolve()
-        text = git(folder, "show", "HEAD:" + path.resolve().relative_to(repo).as_posix())
+        if base:
+            git(folder, "rev-parse", "--verify", base + "^{commit}")
+        text = git(folder, "show", (base or "HEAD") + ":" + path.resolve().relative_to(repo).as_posix())
     except (subprocess.CalledProcessError, OSError, ValueError, UnicodeError):
+        if base:
+            print("inwoven: base " + repr(base) + " not found or holds no " + path.name + "; Done rules only warn. "
+                  "Fetch the base, for example with fetch-depth: 0.", file=sys.stderr)
         return None
-    return {r["id"]: r["cells"][3] for r in read_backlog(text.splitlines(), [])}
+    return read_backlog(text.splitlines(), [])
 
 
 def read_backlog(lines, errors):
@@ -607,30 +618,29 @@ def learning_notes(rows, backlog_ids=None):
     return notes
 
 
-def lesson_changes(before, after):
-    """(action, lesson) per changed row: added, renewed, edited, deleted. Rows pair by folded lesson,
-    then by equal other cells (a reworded lesson)."""
-    old = {key(r["lesson"]).casefold(): r for r in before}
-    new = {key(r["lesson"]).casefold(): r for r in after}
-    changes = []
-    for folded, row in new.items():
-        was = old.get(folded)
-        if was is None or (was["lesson"], was["enforced"], was["item"], was["date"]) == (
-                row["lesson"], row["enforced"], row["item"], row["date"]):
-            continue
-        same = (was["lesson"], was["enforced"], was["item"]) == (row["lesson"], row["enforced"], row["item"])
-        changes.append(("renewed" if same else "edited", row["lesson"]))
-    gone = [r for k, r in old.items() if k not in new]
-    fresh = [r for k, r in new.items() if k not in old]
-    for row in list(fresh):
-        twin = next((g for g in gone if (g["enforced"], g["item"], g["date"]) == (row["enforced"], row["item"], row["date"])), None)
-        if twin:
-            gone.remove(twin)
-            fresh.remove(row)
-            changes.append(("edited", row["lesson"]))
-    changes.extend(("added", r["lesson"]) for r in fresh)
-    changes.extend(("deleted", r["lesson"]) for r in gone)
-    return changes
+_SIBLINGS = {}
+
+
+def sibling(name):
+    """A sibling module, loaded by path: `python3 -I` leaves this folder off sys.path."""
+    if name not in _SIBLINGS:
+        spec = importlib.util.spec_from_file_location(name, Path(__file__).resolve().parent / (name + ".py"))
+        _SIBLINGS[name] = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(_SIBLINGS[name])
+    return _SIBLINGS[name]
+
+
+def ops():
+    return sibling("inwoven_ops")
+
+
+def more():
+    return sibling("inwoven_more")
+
+
+def app():
+    """This module's names for inwoven_ops; read when called, so a patched name is honored."""
+    return types.SimpleNamespace(**globals())
 
 
 def body_start(lines):
@@ -789,6 +799,8 @@ def read_wardley(lines, errors):
                             node["gaps"].append(text)
                     else:
                         errors.append((n, "invalid item id " + entry))
+                if len(node["items"]) + len(node["gaps"]) > 50:
+                    errors.append((n, "more than 50 items and gaps in one component"))
             result.append(node)
     index = {key(n["name"]).casefold(): n for n in result}
     for node in result:
@@ -853,7 +865,7 @@ def failed(code=1):
     return code
 
 
-def check(root, paths, kind=None, today=None):
+def check(root, paths, kind=None, today=None, base=None):
     errors, checked, notes = [], [], []
     targets = [Path(p) for p in paths] if paths else [root / (k + ".md") for k in FILES]
     for path in targets:
@@ -878,9 +890,15 @@ def check(root, paths, kind=None, today=None):
                 notes.extend((str(path), row["line"], "note: example row; replace it with your requested work and a minted id")
                              for row in data if row["title"].startswith("Example:"))
                 # Z325: only rows whose Status cell changed since HEAD are held to the Done rules; without HEAD they warn
-                head = head_cells(path)
+                before = base_rows(path, base)
+                head = None if before is None else {r["id"]: r["cells"][3] for r in before}
+                left = set() if before is None else {i for e, i in ops().row_changes(before, data) if e == "left Done"}
                 for row in data:
-                    for message in status_problems(row["id"], row["status"], row["tags"]):
+                    messages = status_problems(row["id"], row["status"], row["tags"])
+                    if row["id"] in left and "Reopened" not in row["tags"]:
+                        messages.append(row["id"] + " left Done without a `Reopened` tag; to reopen on the person's request write "
+                                        "`In Progress<br>Reopened` and remove the `Accepted:` and `From:` tags")
+                    for message in messages:
                         if head is not None and row["cells"][3] != head.get(row["id"]):
                             errors.append((str(path), row["line"], message))
                         elif head is None:
@@ -908,25 +926,7 @@ def git(root, *args):
 def new_ids(root, count):
     if not (root / "backlog.md").is_file():
         raise ValueError("no backlog.md in " + str(root) + "; pass --root <folder> or run init")
-    if count < 1:
-        raise ValueError("count must be positive")
-    used = set()
-    for kind in ("backlog", "impact", "wardley", "learnings"):
-        path = root / (kind + ".md")
-        if path.exists():
-            used.update(re.findall(r"\b" + ID + r"\b", path.read_text(encoding="utf-8")))
-    # History prevents reuse of ids deleted from the current documents.
-    try:
-        used.update(re.findall(r"\b" + ID + r"\b", git(root, "log", "--all", "--format=", "-p", "--", ".")))
-    except (subprocess.CalledProcessError, OSError):
-        pass  # A non-git product folder is supported too.
-    available = [letter + str(number) for letter in ALPHABET for number in range(100, 1000)
-                 if letter + str(number) not in used]
-    if count > len(available):
-        raise ValueError("not enough unused ids")
-    for _ in range(count):
-        chosen = secrets.randbelow(len(available))
-        print(available.pop(chosen))
+    print("\n".join(ops().mint_ids(app(), root, count)))
     return 0
 
 
@@ -991,13 +991,13 @@ def context(root, ident, today=None):
                         print("Closed goal (" + goal["outcome"] + "): its map is frozen; do not edit it")
                     print("Actor: " + actor["text"] + "; change: " + change["text"])
     if not linked:
-        print("No impact link for " + ident + ". Add " + ident + " under a change in impact.md, then run `inwoven.py check`.")
+        print("No impact link for " + ident + ". Ask the person before adding " + ident + " in impact.md.")
     nodes = [n for n in documents["wardley"] or [] if ident in n["items"]]
     for node in nodes:
         print("Component: " + node["name"] + "; stage: " + node["stage"] +
               "; moving to: " + (node["moving"] or "none") + "; depends on: " + (", ".join(node["links"]) or "none"))
     if not nodes:
-        print("No Wardley component link for " + ident + ". Add " + ident + " to a component in wardley.md, then run `inwoven.py check`.")
+        print("No Wardley component link for " + ident + ". Ask the person before adding " + ident + " in wardley.md.")
     lessons = documents["learnings"] or []
     for lesson in lessons:
         if lesson["live"]:
@@ -1006,87 +1006,6 @@ def context(root, ident, today=None):
     if expired:
         print(plural(expired, "expired lesson") + ", not read back")
     return 0 if row else 1
-
-
-def guard_lessons(root, repo, base, today):
-    """Lines for learnings.md changes since base; parse problems go to stderr and rows that parse still count."""
-    relative = (root / "learnings.md").resolve().relative_to(repo.resolve()).as_posix()
-    exists = git(repo, "ls-tree", "--full-tree", "--name-only", base, "--", relative).strip()
-    path = root / "learnings.md"
-    if not exists and not path.exists():
-        return []
-    before, problems = parse(git(root, "show", base + ":" + relative), "learnings", today) if exists else ([], [])
-    after, issues = parse(path.read_text(encoding="utf-8"), "learnings", today) if path.exists() else ([], [])
-    for n, message in (problems if exists else []) + issues:
-        print("{}:{}: {}".format(path, n, message), file=sys.stderr)
-    found = ["lesson " + action + ": " + lesson[:60] for action, lesson in lesson_changes(before, after)]
-    if issues:
-        found.append("lesson rows unreadable: " + plural(len(issues), "format error") + "; run check")
-    return found
-
-
-def guard(root, base, today=None):
-    if not shutil.which("git"):
-        print("inwoven: guard needs git on PATH. Install git and add it to PATH, then run `inwoven.py guard --base <rev>` again.", file=sys.stderr)
-        return 2
-    repo = Path(git(root, "rev-parse", "--show-toplevel").strip())
-    relative = (root / "backlog.md").resolve().relative_to(repo.resolve()).as_posix()
-    # Distinguish a genuinely absent base file from an invalid revision.
-    git(root, "rev-parse", "--verify", base + "^{commit}")
-    exists = git(repo, "ls-tree", "--full-tree", "--name-only", base, "--", relative).strip()
-    before_text = git(root, "show", base + ":" + relative) if exists else ""
-    before, problems = parse(before_text, "backlog") if exists else ([], [])
-    path = root / "backlog.md"
-    after_text = path.read_text(encoding="utf-8") if path.exists() else ""
-    after, issues = parse(after_text, "backlog") if path.exists() else ([], [])
-    if problems or issues:
-        for n, message in problems + issues:
-            print("{}:{}: {}".format(path, n, message), file=sys.stderr)
-        return failed(2)
-    old, new = {r["id"]: r for r in before}, {r["id"]: r for r in after}
-    findings = []
-    updated = metadata(after_text.splitlines()).get("updated", "")
-    today = as_today(today).isoformat()
-    if (before_text != after_text and updated and updated != today
-            and updated == metadata(before_text.splitlines()).get("updated")):
-        findings.append("updated: unchanged; set updated to " + today + " after this edit")
-    for ident, row in new.items():
-        was = old.get(ident)
-        if was is None:
-            findings.append("added: " + ident)
-        if row["status"] == "Done" and (was is None or was["status"] != "Done"):
-            findings.append("newly Done: " + ident)
-        if was is not None:
-            if was["status"] == "Done" and row["status"] != "Done":
-                findings.append("left Done: " + ident)
-            for tag in was["tags"]:
-                if (tag.startswith("Accepted:") or tag == "Reopened") and tag not in row["tags"]:
-                    findings.append(("Accepted removed: " if tag.startswith("Accepted:") else "Reopened removed: ") + ident)
-        for prefix in ("Accepted:", "Reopened"):
-            for tag in row["tags"]:
-                matches = tag.startswith(prefix) if prefix.endswith(":") else tag == prefix
-                if matches and (was is None or tag not in was["tags"]):
-                    findings.append("newly " + prefix.rstrip(":") + ": " + ident)
-    findings.extend("deleted: " + ident for ident in old.keys() - new.keys())
-    common = old.keys() & new.keys()
-    if [r["id"] for r in before if r["id"] in common] != [r["id"] for r in after if r["id"] in common]:
-        findings.append("reordered: " + ", ".join(r["id"] for r in after if r["id"] in common))
-    # An id replacement with otherwise identical cells is identifiable, even on a move; with other edits the added/deleted pair is reported.
-    deleted, added_ids = old.keys() - new.keys(), new.keys() - old.keys()
-    exact = False
-    for ident in deleted:
-        for added in added_ids:
-            if [old[ident]["title"]] + old[ident]["cells"][1:] == [new[added]["title"]] + new[added]["cells"][1:]:
-                findings.append("ids changed: " + ident + " -> " + added)
-                exact = True
-    if deleted and added_ids and not exact:
-        findings.append("ids changed (possible replacements): " + ", ".join(sorted(deleted)) +
-                        " -> " + ", ".join(sorted(added_ids)))
-    findings.extend(guard_lessons(root, repo, base, today))
-    if findings:
-        print("\n".join(sorted(findings)))
-        print("Confirm each line against the request. Nothing was changed.")
-    return 1 if findings else 0
 
 
 def init(root, kinds):
@@ -1241,50 +1160,21 @@ def take_snapshot(directory, path, event):
     return data.get("text") if isinstance(data.get("text"), str) else None
 
 
+REMINDER_ACTIONS = {"added": "to be added", "newly Done": "to be Done", "left Done": "to leave Done",
+                    "Accepted removed": "to have Accepted removed", "Reopened removed": "to have Reopened removed",
+                    "newly Accepted": "to be Accepted", "newly Reopened": "to be Reopened", "deleted": "to be deleted",
+                    "moved": "to be reordered"}
+
+
 def reminder(before_text, after_text):
     before, errors = parse(before_text, "backlog")
     after, issues = parse(after_text, "backlog") if after_text else ([], [])
     if errors or issues:
         return []
-    old, new = {r["id"]: r for r in before}, {r["id"]: r for r in after}
     questions = []
-    def ask(ident, action):
+    for event, ident in ops().row_changes(before, after):
+        action = REMINDER_ACTIONS[event]
         questions.append("Did the person ask in this conversation for " + ident + " " + action + "? If not, undo it now.")
-    for ident, row in new.items():
-        was = old.get(ident)
-        if was is None:
-            ask(ident, "to be added")
-        if row["status"] == "Done" and (was is None or was["status"] != "Done"):
-            ask(ident, "to be Done")
-        for prefix in ("Accepted:", "Reopened"):
-            if any((t.startswith(prefix) if prefix.endswith(":") else t == prefix)
-                   and (was is None or t not in was["tags"]) for t in row["tags"]):
-                ask(ident, "to be " + prefix.rstrip(":"))
-    for ident in old:
-        if ident not in new:
-            ask(ident, "to be deleted")
-    common = old.keys() & new.keys()
-    before_order = [r["id"] for r in before if r["id"] in common]
-    after_order = [r["id"] for r in after if r["id"] in common]
-    # Unique ids reduce LCS to an increasing subsequence of old positions.
-    ranks = {ident: n for n, ident in enumerate(before_order)}
-    tails, indices, parents = [], [], []
-    for n, ident in enumerate(after_order):
-        position = bisect.bisect_left(tails, ranks[ident])
-        parents.append(indices[position - 1] if position else -1)
-        if position == len(tails):
-            tails.append(ranks[ident])
-            indices.append(n)
-        else:
-            tails[position], indices[position] = ranks[ident], n
-    unchanged = set()
-    cursor = indices[-1] if indices else -1
-    while cursor >= 0:
-        unchanged.add(after_order[cursor])
-        cursor = parents[cursor]
-    for ident in after_order:
-        if ident not in unchanged:
-            ask(ident, "to be reordered")
     updated = metadata(after_text.splitlines()).get("updated", "")
     today = datetime.date.today().isoformat()
     if before_text != after_text and updated and updated != today:
@@ -1296,7 +1186,7 @@ def lesson_reminder(before_text, after_text):
     before, _ = parse(before_text, "learnings") if before_text else ([], [])
     after, _ = parse(after_text, "learnings")
     return ["Did the person say yes in this conversation to this lesson (" + action + ": \"" + lesson[:60] +
-            "\")? If not, undo it now." for action, lesson in lesson_changes(before, after)]
+            "\")? If not, undo it now." for action, lesson in ops().lesson_changes(before, after)]
 
 
 def hook():
@@ -1430,6 +1320,7 @@ def main():
         if name == "check":
             p.add_argument("files", nargs="*", help="explicit files; otherwise the product folder")
             p.add_argument("--kind", choices=FILES, help="format of explicitly named files")
+            p.add_argument("--base", help="git revision the changed-status Done rules compare with; default: HEAD")
             p.add_argument("--today", type=today_arg, help="today as YYYY-MM-DD; default: the local date")
         elif name == "new-id":
             p.add_argument("--count", type=int, default=1, help="number of unused ids; default: 1")
@@ -1440,19 +1331,27 @@ def main():
             p.add_argument("--name", default="", help="product name for a new goals.md title; default: backlog.md's front-matter title, else Product")
             p.add_argument("--today", type=today_arg, help="today as YYYY-MM-DD; default: the local date")
         elif name == "guard":
-            p.add_argument("--base", required=True, help="git revision to compare; fetch it first")
+            p.add_argument("--base", help="git revision to compare; fetch it first")
+            p.add_argument("--before", type=Path, help="old file to compare, without git (with --after)")
+            p.add_argument("--after", type=Path, help="new file to compare, without git (with --before)")
+            p.add_argument("--kind", choices=("backlog", "learnings"), default="backlog", help="format of --before and --after")
+            p.add_argument("--expect", action="extend", nargs="+", default=[], help="one or more expected changes, such as added:K419 or none; repeatable")
             p.add_argument("--today", type=today_arg, help="today as YYYY-MM-DD; default: the local date")
         elif name == "init":
             p.add_argument("kinds", nargs="*", help="requested kinds: backlog, goals, impact, wardley, learnings; default: backlog")
+    handlers = ops().add_commands(commands, today_arg)
+    handlers.update(more().add_commands(commands, today_arg))
     commands.add_parser("hook", help="Claude and Codex PostToolUse adapter: read event JSON on stdin")
     args = parser.parse_args()
     try:
         if args.command == "hook":
             return hook()
+        if args.command in handlers:
+            return handlers[args.command](app(), args)
         if args.command == "check":
             if args.kind and not args.files:
                 parser.error("--kind requires explicit files")
-            return check(args.root, args.files, args.kind, args.today)
+            return check(args.root, args.files, args.kind, args.today, args.base)
         if args.command == "new-id":
             return new_ids(args.root, args.count)
         if args.command == "context":
@@ -1460,7 +1359,9 @@ def main():
         if args.command == "move-goals":
             return move_goals(args.root, args.today, args.name)
         if args.command == "guard":
-            return guard(args.root, args.base, args.today)
+            if bool(args.base) == bool(args.before or args.after) or bool(args.before) != bool(args.after):
+                parser.error("guard needs --base REV, or both --before FILE and --after FILE")
+            return ops().guard_run(app(), args.root, args.base, args.today, args.expect, args.before, args.after, args.kind)
         if any(k not in FILES for k in args.kinds):
             parser.error("init kinds must be backlog, goals, impact, wardley or learnings")
         return init(args.root, args.kinds or ["backlog"])

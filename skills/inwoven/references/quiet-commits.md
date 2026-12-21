@@ -42,7 +42,7 @@ A pattern that starts with `!` removes files an earlier pattern matched, so the 
 ```
 
 In `railway.toml` set the same list as `watchPatterns` under `[build]`.
-Railway marks these files deprecated and reads them until 2026-12-01. A repo with `.railway/` keeps its settings there: leave it and say so.
+Railway marks `railway.json` and `railway.toml` deprecated. A repo with `.railway/` keeps its settings there: leave it and say so.
 
 ## Dashboard only
 

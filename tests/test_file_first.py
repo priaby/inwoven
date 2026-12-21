@@ -60,6 +60,12 @@ class FileFirstTests(unittest.TestCase):
             self.assertEqual(sorted(p.name for p in folder.iterdir()), ['backlog.md', 'goals.md', 'impact.md'])
             check = run('check')
             self.assertEqual(check.returncode, 0, check.stdout + check.stderr)
+            out = Path(tmp) / 'offline-draft'
+            payload = '{"title":"Demo","items":[{"title":"First item"}],"goal":{"title":"Ship cleanly"},"impact":[{"actor":"Users","changes":[{"text":"Start fast","items":[0]}]}]}'
+            draft = subprocess.run([sys.executable, str(TOOL), 'draft', '--out', str(out), '--stdin'],
+                                   input=payload, capture_output=True, text=True)
+            self.assertEqual(draft.returncode, 0, draft.stdout + draft.stderr)
+            self.assertEqual(sorted(p.name for p in out.iterdir()), ['backlog.md', 'goals.md', 'impact.md'])
 
 
 if __name__ == '__main__':

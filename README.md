@@ -120,12 +120,23 @@ Use that script path for these commands:
 
 | Command | When | Output |
 |---|---|---|
-| check [FILE...] | After edits | Success summary or file:line errors |
-| new-id --count N | Before requested additions | Random unused ids |
-| context ID | Before starting or answering which goal an item serves | Row, goals, measures and maps; missing links; live lessons |
-| guard --base HEAD | After requested row, lesson or acceptance changes, before committing | Changes to confirm and stale updated dates; exit 1 if found, 2 if comparison failed |
-| move-goals | backlog.md holds a Product Goal block; `check` reports it as an error | Moves the goals into goals.md and removes the block from backlog.md; nothing else changes |
-| init [KIND...] | When asked to create files; default backlog only | Created or kept paths and next step |
+| locate | Before reading or editing | Product folder and repo instruction files in read order |
+| next | Checking what to work on next | Highest eligible In Progress item and status |
+| brief [ID] | Starting or resuming work | Item row, linked goals/maps, live lessons and git log |
+| start / block / unblock ID | Starting, blocking or unblocking an item | Byte-preserving backlog edit, validation and sha256 receipt |
+| add / move | Adding or reordering items on request | Mints id, refuses exact duplicate titles, preserves unrelated bytes |
+| accept / reopen ID --requested | Accepting or reopening on explicit request | Exact acceptance/reopen tags, git user.name lookup and guard lines |
+| slice ID | Slicing a new item below open work | Appended row below open work and commit subject |
+| split ID | Splitting an open item into several | Replacement rows, impact/Wardley reference rewrites and commit subject |
+| lesson add / renew --approved | After the person says yes to a lesson | Appended or renewed learnings.md row with 30-live-lesson check |
+| link ID | Linking an item to an existing impact | Appends leaf under open goal's map; refuses closed goals |
+| verify [--base HEAD] [--expect ...] | After edits | Runs check and guard together in one fixed receipt |
+| check [FILE...] [--base REF] | Validating files or a PR diff | Success summary or file:line errors |
+| guard --base HEAD \| --before A --after B | Auditing requested changes (git or API text) | Changes to confirm and stale updated dates; exit 1 if found, 2 if comparison failed |
+| new-id --count N / context ID | Minting unused ids or reading item context | Random unused ids, or row, goals, maps and live lessons |
+| move-goals | backlog.md holds a Product Goal block | Moves the goals into goals.md and removes the block from backlog.md |
+| init [KIND...] | Creating missing example templates | Created template paths inside --root (not validated) |
+| draft --out DIR (--input FILE\|--stdin) | Writing an offline draft outside a repo | Validated draft folder and item/goal summary |
 
 Add --today YYYY-MM-DD to check, context or guard to fix the date in tests.
 Set --root to your product folder. For another filename, use check --kind backlog
@@ -190,21 +201,17 @@ The block alone works in OpenCode; command reporting can vary.
 
 ```markdown
 ## Product files
-Use docs/product/ unless the person or repo names another path; context files are beside backlog.md.
+Use docs/product/ unless the person or repo names another path (`inwoven.py locate`); context files are beside backlog.md.
 Use active instructions; read missing ones whole through the product folder. Codex selects AGENTS.override.md before AGENTS.md; nearer files win.
 - backlog.md: rows in priority order; goals.md: goals and measures, the only place goals live (never write one into backlog.md); impact.md: actors and changes; wardley.md: dependencies; learnings.md: lessons the person approved.
 ## Working an item
-- Work the named item, otherwise the highest In Progress item without Waiting on:. Start To Do only when asked.
-- Read linked context first; say what optional context is missing and continue. Completion never implies Done.
-- Read live lessons before work. Propose at most one lesson per item at completion or acceptance: show the full row, ask last, write it only after yes.
+- Work the named item, otherwise the highest In Progress item without Waiting on: (`python3 <skill dir>/scripts/inwoven.py brief [ID] --root DIR`). Start To Do only when asked (`start ID`).
+- Read linked context and live lessons before work; say what optional context is missing. Completion never implies Done.
+- Propose at most one lesson per item at completion or acceptance: show the full row, ask last, write only after yes (`lesson add|renew --approved`).
 - Do not mark Done, add Accepted or Reopened, reorder, delete or add items on your own initiative. On the person's explicit request in this conversation, do exactly that and nothing more.
-- Accept a To Do or In Progress item on request: `Done<br>Accepted: <YYYY-MM-DD> by <name><br>From: <status before>`, then existing tags in order. `<name>` is the person accepting, from `git config user.name` in the repo; if empty, ask the person on whose behalf you edit; if still none, `unnamed user`.
-- Reopen Done on request: set the requested open status, remove Accepted, add Reopened first if absent, keep other tags.
-- Add each requested new item; if a title already exists, ask first, naming its id, and still add the others. Use the person's words and leave unprovided cells empty. Put it where asked or last; top means row 1.
-- Before adding, run `python3 <skill dir>/scripts/inwoven.py new-id --root DIR`; never pick ids by hand. Say what was written.
-- Re-read before writing; preserve concurrent edits, unrelated bytes and ids. Keep five cells per row and titles within 80 characters.
-- In existing files with frontmatter, set updated to today as YYYY-MM-DD on every edit, reorders included. Never add frontmatter.
-- After edits run `python3 <skill dir>/scripts/inwoven.py check --root DIR`; report its exit code and output. After requested reorder, addition, deletion, acceptance or reopen, or a lesson write, run `python3 <skill dir>/scripts/inwoven.py guard --base HEAD --root DIR`; quote its lines. Exit 1 is expected.
+- Use `python3 <skill dir>/scripts/inwoven.py` instead of hand-editing Markdown: `start`, `block`, `unblock`, `add` (refuses exact duplicates; ask on near-duplicates too, uses `new-id`, leaves unprovided cells empty, top is row 1), `move`, `accept --requested` (resolves `git config user.name`, asks if empty, else `unnamed user` for `by <name>`), `reopen --requested`, `slice`, `split`, `link`.
+- Without Python, edit by the format references keeping five cells per row, titles within 80 chars, `Done<br>Accepted: <YYYY-MM-DD> by <name><br>From: <status before>`, `Reopened` first on reopen, existing bytes/ids, and `updated:` set to today on existing frontmatter.
+- After edits run `python3 <skill dir>/scripts/inwoven.py check --root DIR` and `guard --base HEAD --root DIR` (or `verify --root DIR`); report exit codes and output. Exit 1 on guard is expected for requested changes.
 - Commit only when the person or repo asks; put the item id in the subject and keep the host's Co-Authored-By trailer.
 ```
 
