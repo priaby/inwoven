@@ -1,0 +1,66 @@
+"""File-first drafting for a new person: local Markdown, no project change, upload or key; legacy routes stay."""
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+import unittest
+
+TREE = Path(__file__).resolve().parents[1]
+SKILL = (TREE / 'skills/inwoven/SKILL.md').read_text(encoding='utf-8')
+README = ' '.join((TREE / 'README.md').read_text(encoding='utf-8').split())
+TOOL = TREE / 'skills/inwoven/scripts/inwoven.py'
+
+
+def section(text, heading):
+    match = re.search(rf'^## {re.escape(heading)}\n(.*?)(?=^## |\Z)', text, re.S | re.M)
+    if not match:
+        raise AssertionError(f'missing section {heading}')
+    return ' '.join(match[1].split())
+
+
+class FileFirstTests(unittest.TestCase):
+    def test_draft_section_forbids_side_effects(self):
+        draft = section(SKILL, 'Draft files for a new person')
+        self.assertIn('Never change the project, upload, open a browser, request a key or access, infer an email, commit or install.', draft)
+        self.assertIn('a new folder outside the project', draft)
+        self.assertIn('If product files exist, offer them and stop.', draft)
+
+    def test_hosted_guide_only_after_200_and_no_start_link(self):
+        draft = section(SKILL, 'Draft files for a new person')
+        self.assertIn('Read https://backlog.works/draft.md or its named /start/*.md variant. Follow only on 200.', draft)
+        self.assertIn('reply in their language', draft)
+        self.assertIn('the files open in any editor.', draft)
+        self.assertNotIn('backlog.works/start', SKILL)
+
+    def test_draft_comes_before_setup_and_legacy_routes_stay(self):
+        self.assertLess(SKILL.index('## Draft files for a new person'), SKILL.index('## Set up Inwoven'))
+        setup = section(SKILL, 'Set up Inwoven')
+        self.assertTrue(setup.startswith('With `Pairing:` follow only https://backlog.works/setup/pair/agent.md.'))
+        self.assertIn('For a key, or when the person names setup.md:', setup)
+
+    def test_readme_prompt_is_short_and_typeable(self):
+        prompt = 'Draft my backlog. Follow https://backlog.works/draft.md'
+        self.assertIn(f'`{prompt}`', README)
+        self.assertLessEqual(len(prompt), 60)
+        self.assertTrue(prompt.isascii())
+
+    def test_readme_matches_the_skill(self):
+        self.assertIn('into a new folder outside your project. It changes nothing in the project, uploads nothing, opens no browser and requests no key.', README)
+        self.assertIn('https://backlog.works/setup.md', README)
+        self.assertIn('https://backlog.works/setup/pair', README)
+        self.assertNotIn('backlog.works/start', README)
+
+    def test_local_fallback_runs_offline(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp) / 'draft'
+            run = lambda *a: subprocess.run([sys.executable, str(TOOL), *a, '--root', str(folder)], capture_output=True, text=True)
+            init = run('init', 'backlog', 'goals', 'impact')
+            self.assertEqual(init.returncode, 0, init.stderr)
+            self.assertEqual(sorted(p.name for p in folder.iterdir()), ['backlog.md', 'goals.md', 'impact.md'])
+            check = run('check')
+            self.assertEqual(check.returncode, 0, check.stdout + check.stderr)
+
+
+if __name__ == '__main__':
+    unittest.main()

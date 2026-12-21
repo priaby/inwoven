@@ -16,12 +16,19 @@ read why it matters and check the product files. It includes references for
 backlog.md, goals.md, impact.md, wardley.md and learnings.md. The last holds lessons
 your team approved; the agent proposes one line at a time and writes it only after your yes.
 
-## Set up Inwoven
+## Start with files
 
-Tell your agent: `Set up Inwoven for this repo: curl -fsSL https://backlog.works/setup.md and follow it.` The skill
-carries the same steps. The agent drafts the files from your repo, starts a setup session,
-and you approve one mail and allow the GitHub app. It writes a goal only when your README
-or issues state one. See the [setup guide](https://backlog.works/setup.md).
+Tell your agent: `Draft my backlog. Follow https://backlog.works/draft.md`
+It writes backlog.md, plus goals.md and impact.md for a clear goal, into a new folder outside your project.
+It changes nothing in the project, uploads nothing, opens no browser and requests no key.
+Open the files in any editor. If you already have product files, it offers them instead.
+Offline, the skill drafts the same files on its own.
+
+## Set up an account and key
+
+Tell your agent: `Set up Inwoven for this repo: curl -fsSL https://backlog.works/setup.md and follow it.`
+It drafts the files, starts a setup session and opens the approval page for you.
+Pairing from https://backlog.works/setup/pair still works. See the [setup guide](https://backlog.works/setup.md).
 
 Tested: Linux, macOS and Windows; Python 3.9 and 3.13, plus 3.11 on Linux;
 Claude Code, Codex CLI and GitHub CLI installs from the published repo and candidate. [CI checks](.github/workflows/ci.yml)
