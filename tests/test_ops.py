@@ -262,7 +262,7 @@ class DiscoveryTests(Base):
         other = self.dir / 'elsewhere'
         other.mkdir()
         (other / 'backlog.md').write_bytes(backlog().encode())
-        self.assertIn('product folder: ' + str(other), run('locate', '--root', other, cwd=self.dir).stdout)
+        self.assertIn('product folder: ' + str(other.resolve()), run('locate', '--root', other, cwd=self.dir).stdout)
 
     def test_locate_reports_two_candidates(self):
         self.repo()
