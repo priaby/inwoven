@@ -1,4 +1,4 @@
-"""File-first drafting for a new person: local Markdown, no project change, upload or key; legacy routes stay."""
+"""Adaptive direct-delivery onboarding for a new person: no project edits or key; offline fallback and legacy routes stay."""
 from pathlib import Path
 import re
 import subprocess
@@ -22,15 +22,14 @@ def section(text, heading):
 class FileFirstTests(unittest.TestCase):
     def test_draft_section_forbids_side_effects(self):
         draft = section(SKILL, 'Draft files for a new person')
-        self.assertIn('Never change the project, upload, open a browser, request a key or access, infer an email, commit or install.', draft)
-        self.assertIn('a new folder outside the project', draft)
+        self.assertIn('Never edit the repo, commit, install, open a browser, infer an email, or ask for a key.', draft)
         self.assertIn('If product files exist, offer them and stop.', draft)
 
-    def test_hosted_guide_only_after_200_and_no_start_link(self):
+    def test_adaptive_direct_delivery_and_offline_only_fallback(self):
         draft = section(SKILL, 'Draft files for a new person')
-        self.assertIn('Read https://backlog.works/draft.md or its named /start/*.md variant. Follow only on 200.', draft)
-        self.assertIn('reply in their language', draft)
-        self.assertIn('the files open in any editor.', draft)
+        self.assertIn('Fetch the supplied /go/<code> or /start/*.md link, else https://backlog.works/draft.md (`?harness=&model=&net=` optional).', draft)
+        self.assertIn('On 200, POST drafted JSON to its ingest URL; reply in their language with the ready tab or `open_url`.', draft)
+        self.assertIn('Only if offline or POST is blocked: run `inwoven.py draft --out DIR --stdin` into a new folder outside the project', draft)
         self.assertNotIn('backlog.works/start', SKILL)
 
     def test_draft_comes_before_setup_and_legacy_routes_stay(self):
@@ -46,7 +45,11 @@ class FileFirstTests(unittest.TestCase):
         self.assertTrue(prompt.isascii())
 
     def test_readme_matches_the_skill(self):
-        self.assertIn('into a new folder outside your project. It changes nothing in the project, uploads nothing, opens no browser and requests no key.', README)
+        self.assertIn('instructions adapt to your coding agent.', README)
+        self.assertIn('directly to a Welcome Board.', README)
+        self.assertIn('It changes nothing in the project, commits nothing, opens no browser, infers no email, and requests no key.', README)
+        self.assertIn('locked to the first browser that opens it, or updates your open paired tab.', README)
+        self.assertIn('Only when offline or outbound POST is blocked', README)
         self.assertIn('https://backlog.works/setup.md', README)
         self.assertIn('https://backlog.works/setup/pair', README)
         self.assertNotIn('backlog.works/start', README)

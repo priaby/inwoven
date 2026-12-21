@@ -19,10 +19,11 @@ your team approved; the agent proposes one line at a time and writes it only aft
 ## Start with files
 
 Tell your agent: `Draft my backlog. Follow https://backlog.works/draft.md`
-It writes backlog.md, plus goals.md and impact.md for a clear goal, into a new folder outside your project.
-It changes nothing in the project, uploads nothing, opens no browser and requests no key.
-Open the files in any editor. If you already have product files, it offers them instead.
-Offline, the skill drafts the same files on its own.
+The instructions adapt to your coding agent. It reads your project without editing it and sends backlog.md directly to a Welcome Board.
+If the project has a clear goal, it also sends goals.md and impact.md.
+It changes nothing in the project, commits nothing, opens no browser, infers no email, and requests no key.
+It returns a board link locked to the first browser that opens it, or updates your open paired tab. If you already have product files, it offers them instead.
+Only when offline or outbound POST is blocked, the skill drafts the files with `inwoven.py draft` into a new folder outside your project, or prints Markdown blocks to open in any editor.
 
 ## Set up an account and key
 
