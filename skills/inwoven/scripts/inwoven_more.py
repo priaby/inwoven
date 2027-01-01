@@ -262,6 +262,9 @@ def split_text(app, text, ident, titles, ids):
     prefix, rows, endings, suffix, newline = parts = ops.table(app, text)
     index = ops.at_id(app, rows, ident)
     cells = rows[index].split("|")
+    if app.sibling("inwoven_brief").parse_controls(app, cells[2].strip())[1]:
+        head, _, data = cells[2].rpartition("Inwoven controls: ")
+        cells[2] = f"{head}Former controls for {ident}: {data}"
     pieces = ["|".join(["", " " + i + ". " + t + " ", cells[2] if n == 0 else "  ", cells[3] if n == 0 else "  ",
                         split_status(app, cells[4], n == 0), cells[5], ""]) for n, (i, t) in enumerate(zip(ids, titles))]
     rows[index:index + 1] = pieces

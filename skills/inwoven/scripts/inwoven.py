@@ -940,7 +940,7 @@ def lesson_line(row):
     return text
 
 
-def context(root, ident, today=None):
+def context(root, ident, today=None, impact=None):
     if not re.fullmatch(ID, ident):
         raise ValueError("invalid item id " + repr(ident) + "; use one allowed letter and three digits, for example K417")
     if not root.is_dir():
@@ -976,22 +976,7 @@ def context(root, ident, today=None):
         print("Status: " + (row["status"] or "To Do") + "; tags: " + (", ".join(row["tags"]) or "none"))
     else:
         print("No row for " + ident + " in backlog.md. Check the id in backlog.md or run `inwoven.py check`.")
-    goals = documents["goals"] or []
-    maps = sorted(documents["impact"] or [], key=lambda m: not any(owns(g, m) and not g["closed"] for g in goals))
-    linked = False
-    for section in maps:
-        for actor in section["actors"]:
-            for change in actor["children"]:
-                if any(leaf["kind"] == "item" and leaf["text"] == ident for leaf in change["children"]):
-                    linked = True
-                    print("Goal: " + section["goal"])
-                    goal = next((g for g in goals if owns(g, section)), None)
-                    print("Measure: " + ((goal["measure"] or "missing") if goal else "missing goal in goals.md"))
-                    if goal and goal["closed"]:
-                        print("Closed goal (" + goal["outcome"] + "): its map is frozen; do not edit it")
-                    print("Actor: " + actor["text"] + "; change: " + change["text"])
-    if not linked:
-        print("No impact link for " + ident + ". Ask the person before adding " + ident + " in impact.md.")
+    (impact or sibling("inwoven_brief").context_impact)(app(), documents, ident)
     nodes = [n for n in documents["wardley"] or [] if ident in n["items"]]
     for node in nodes:
         print("Component: " + node["name"] + "; stage: " + node["stage"] +

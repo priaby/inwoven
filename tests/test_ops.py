@@ -249,7 +249,7 @@ class DiscoveryTests(Base):
         (self.dir / 'AGENTS.override.md').write_text('o\n')
         (self.dir / 'docs/CLAUDE.md').write_text('c\n')
         git(self.dir, 'add', '-A')
-        git(self.dir, 'commit', '-qm', 'feat: K111 first')
+        git(self.dir, 'commit', '--date', TODAY + 'T12:00:00+00:00', '-qm', 'feat: K111 first')
         return self.dir / 'docs/product'
 
     def test_locate_prefers_root_then_cwd_then_repo(self):
@@ -296,8 +296,7 @@ class DiscoveryTests(Base):
         self.assertTrue(run('next', '--root', product).stdout.startswith('K111. Alpha\n'))
         out = run('brief', '--root', product, '--today', TODAY).stdout
         self.assertIn('K111. Alpha', out)
-        self.assertIn('feat: K111 first', out)
-        self.assertIn('2026-', out)
+        self.assertIn(TODAY + ' feat: K111 first', out)
 
     def test_brief_without_git_says_so(self):
         self.put(backlog())

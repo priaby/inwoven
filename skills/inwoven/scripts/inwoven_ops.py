@@ -307,26 +307,6 @@ def show_next(app, args):
     return 0
 
 
-def brief(app, args):
-    root = resolve_root(args.root)
-    ident = args.id
-    if not ident:
-        row = next_item(app, root)
-        if row is None:
-            print("No eligible In Progress item.")
-            return 0
-        ident = row["id"]
-    code = app.context(root, ident, args.today)
-    print("Recent commits mentioning " + ident + ":")
-    if not shutil.which("git") or not repo_top(root):
-        print("skipped: no git repository here.")
-        return code
-    log = subprocess.run(["git", "-C", str(root), "log", "-n", "20", "--grep", ident, "--date=short", "--format=%h %ad %s%n%b"],
-                         capture_output=True, text=True, encoding="utf-8").stdout.strip()
-    print(log or "none")
-    return code
-
-
 def verify(app, args):
     root, today, base = resolve_root(args.root), args.today, args.base or "HEAD"
     codes, texts = {}, {}
@@ -712,7 +692,9 @@ def add_commands(commands, today_arg):
         return p
     make("locate", "Find the product folder and the instruction files above it", text=False)
     make("next", "Print the highest In Progress item that is not waiting", text=False)
-    make("brief", "Context and recent commits for an item (default: next)").add_argument("id", nargs="?")
+    p = make("brief", "Item brief and recent commits (default: next)")
+    p.add_argument("id", nargs="?")
+    p.add_argument("--json", action="store_true", help="print the item brief as JSON")
     p = make("verify", "Run check and guard in one receipt (fails on authority changes unless --expect matches)")
     p.add_argument("--base", help="git revision to compare; default: HEAD")
     p.add_argument("--expect", action="extend", nargs="+", default=[], help="one or more expected changes, such as added:K419; repeatable")
@@ -742,7 +724,7 @@ def add_commands(commands, today_arg):
     source.add_argument("--stdin", action="store_true")
     p.add_argument("--today", type=today_arg, help="today as YYYY-MM-DD; default: the local date")
     return {
-        "locate": locate, "next": show_next, "brief": brief, "verify": verify, "draft": draft,
+        "locate": locate, "next": show_next, "brief": lambda a, x: a.sibling("inwoven_brief").brief(a, x), "verify": verify, "draft": draft,
         "start": lambda a, x: mutate(a, x, "start " + x.id, lambda t, r: op_start(a, t, x.id)),
         "block": lambda a, x: mutate(a, x, "block " + x.id, lambda t, r: op_block(a, t, x.id, x.reason)),
         "unblock": lambda a, x: mutate(a, x, "unblock " + x.id, lambda t, r: op_unblock(a, t, x.id)),
